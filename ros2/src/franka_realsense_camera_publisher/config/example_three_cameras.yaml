@@ -29,5 +29,9 @@ realsense_camera_publisher:
     camera_3_serial: "401622071701"
     camera_3_flip: false
     camera_3_topic: "/cameras/cam_front/image_raw"
+    # Pi0 was trained with the fixed front-camera image shape 480x640. The
+    # wrist cameras continue to use the global 240x424 stream above.
+    camera_3_width: 640
+    camera_3_height: 480
     camera_3_exposure_mode: "auto"
     camera_3_gain_value: -1.0
