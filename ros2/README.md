@@ -324,6 +324,12 @@ This package provides a shared configurable Joint Impedance controller for the F
   `/deployment/accepted_joint_states`.
 - The `/franka/commanded_joint_states` topic is a 100 Hz diagnostic stream; the 1 kHz reference is used internally.
 
+The commanded-state stream uses a preallocated `RealtimePublisher`. Every tenth
+control update makes one nonblocking attempt to publish the current reference;
+if the publishing worker is busy, that diagnostic sample is skipped. Reference
+generation and torque computation continue on every update. The topic retains
+its existing message type, fields and QoS; 100 Hz is the maximum attempt rate.
+
 #### Launch Files:
 - **`franka.launch.py`**: Launches the Franka robot ros interfaces.
 - **`franka_fr3_arm_controllers.launch.py`**: Launches the Joint Impedance controller.

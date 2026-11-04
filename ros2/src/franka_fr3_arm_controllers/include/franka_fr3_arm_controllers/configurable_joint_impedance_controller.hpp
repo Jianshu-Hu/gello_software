@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <rclcpp/rclcpp.hpp>
 #include <realtime_tools/realtime_buffer.hpp>
+#include <realtime_tools/realtime_publisher.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <std_srvs/srv/set_bool.hpp>
 #include <string>
@@ -58,6 +59,8 @@ class ConfigurableJointImpedanceController : public controller_interface::Contro
   virtual std::string defaultActivationMode() const = 0;
 
  private:
+  friend class ImpedancePublishingTestAccess;
+
   struct CommandState {
     std::array<double, 7> target{};
     double received_time_s{0.0};
@@ -96,6 +99,8 @@ class ConfigurableJointImpedanceController : public controller_interface::Contro
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr accepted_target_publisher_ = nullptr;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr activation_service_ = nullptr;
   std::array<std::string, 7> joint_names_;
+  std::unique_ptr<realtime_tools::RealtimePublisher<sensor_msgs::msg::JointState>>
+      realtime_commanded_joint_state_publisher_;
 
   bool validateGains_(const std::vector<double>& gains, const std::string& gains_name);
   void updateJointStates_();

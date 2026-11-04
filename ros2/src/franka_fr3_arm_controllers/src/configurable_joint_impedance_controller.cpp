@@ -157,6 +157,13 @@ CallbackReturn ConfigurableJointImpedanceController::on_configure(
       [this](const sensor_msgs::msg::JointState& msg) { jointStateCallback_(msg); });
   commanded_joint_state_publisher_ = get_node()->create_publisher<sensor_msgs::msg::JointState>(
       "franka/commanded_joint_states", 10);
+  realtime_commanded_joint_state_publisher_ =
+      std::make_unique<realtime_tools::RealtimePublisher<sensor_msgs::msg::JointState>>(
+          commanded_joint_state_publisher_);
+  auto& diagnostic_message = realtime_commanded_joint_state_publisher_->msg_;
+  diagnostic_message.header.frame_id = arm_id_ + "_link0";
+  diagnostic_message.name.assign(joint_names_.begin(), joint_names_.end());
+  diagnostic_message.position.resize(num_joints);
   accepted_target_publisher_ =
       get_node()->create_publisher<sensor_msgs::msg::JointState>(accepted_target_topic_, 10);
   if (activation_mode_ == "service") {
@@ -297,23 +304,18 @@ ConfigurableJointImpedanceController::calculateTauDGains_(const Vector7d& q_goal
 }
 
 void ConfigurableJointImpedanceController::publishCommandedJointState_(const Vector7d& q_goal) {
-  if (!commanded_joint_state_publisher_) {
+  if (!realtime_commanded_joint_state_publisher_ || ++diagnostic_publish_counter_ % 10 != 0) {
     return;
   }
-  // This topic is diagnostic only. Keep DDS serialization out of most 1 kHz
-  // cycles; q_goal itself is consumed directly by the torque calculation.
-  if (++diagnostic_publish_counter_ % 10 != 0) {
-    return;
+  // Diagnostic backpressure must not block the torque control update.
+  if (realtime_commanded_joint_state_publisher_->trylock()) {
+    auto& msg = realtime_commanded_joint_state_publisher_->msg_;
+    msg.header.stamp = get_node()->now();
+    for (int i = 0; i < num_joints; ++i) {
+      msg.position[i] = q_goal(i);
+    }
+    realtime_commanded_joint_state_publisher_->unlockAndPublish();
   }
-  sensor_msgs::msg::JointState msg;
-  msg.header.stamp = get_node()->now();
-  msg.header.frame_id = arm_id_ + "_link0";
-  msg.name.assign(joint_names_.begin(), joint_names_.end());
-  msg.position.resize(num_joints);
-  for (int i = 0; i < num_joints; ++i) {
-    msg.position[i] = q_goal(i);
-  }
-  commanded_joint_state_publisher_->publish(msg);
 }
 
 void ConfigurableJointImpedanceController::publishAcceptedTarget_(
